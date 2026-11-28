@@ -37,13 +37,13 @@ C4Context
 
 ```
 
-# Esquema de componentes — C4 nivel 2
+# Esquema de contenedores — C4 nivel 2
 
-El esquema representa los componentes que forman parte de Zulip. La cual hace referencia a lo expuesto en [su documentación](https://zulip.readthedocs.io/en/latest/overview/architecture-overview.html#components)
+El esquema representa los contenedores que forman parte de Zulip. La cual hace referencia a lo expuesto en [su documentación](https://zulip.readthedocs.io/en/latest/overview/architecture-overview.html#components)
 
 ```mermaid
 C4Container
-    title Component diagram for Zulip
+    title Container diagram for Zulip
 
     Person(user, "Usuario", "Participa en conversaciones de equipo")
 
