@@ -82,3 +82,94 @@ C4Container
 
 
 ```
+
+# Esquema de componentes — C4 nivel 3 - Servidor de Aplicación Django
+
+
+Este esquema de componentes representa la aplicación Djando de Zulip, así como las dependencias internas que utiliza.
+
+```mermaid
+
+
+C4Component
+    title Zulip - Componentes del Django Backend
+
+    ContainerDb(postgres, "PostgreSQL", "Base de datos Relacional", "Almacena datos persistentes de la aplicación")
+    ContainerDb(memcached, "Memcached", "Cache", "Almacena datos en caché")
+    Container(redis, "Redis", "Almacenamiento de datos en memoria", "Información temporal y Rate Limit")
+    Container(rabbitmq, "RabbitMQ", "Broker de mensajes", "Distribución de eventos y jobs asíncronos")
+    Container(workers, "Background Workers", "Python", "Processes asynchronous jobs")
+    Container(tornado, "Tornado Server", "Python", "Delivers real-time events")
+
+    Container_Boundary(django, "Django Application Server") {
+        Component(views, "HTTP Views / API", "Django", "Maneja requests HTTP requests y endpoints API")
+        Component(auth, "Autenticación and Autorización", "Python", "Valida usuarios, sesiones y permisos")
+        Component(actions, "Lógica de Negocio", "Python", "Ejecuta operaciones de la aplicación")
+        Component(models, "Modelos de datos", "Django ORM", "Define entidades y operaciones de la base de datos")
+        Component(events, "Manejo de eventos", "Python", "Crea y programa eventos")
+        Component(shared, "Librerías compartidas", "Python", "Brinda utilidades comunes")
+    }
+
+    Rel(views, auth, "Valida requests")
+    Rel(views, actions, "Invoca operaciones")
+    Rel(views, shared, "Usa")
+    Rel(actions, models, "Lee y modifica entidades")
+    Rel(actions, events, "Programa eventos")
+    Rel(actions, shared, "Usa")
+    Rel(auth, models, "Recupera datos de usuario")
+    Rel(models, postgres, "Lee y escribe")
+    Rel(shared, memcached, "Usa caché")
+    Rel(shared, redis, "Usa almacenamiento temporal")
+    Rel(shared, rabbitmq, "Publica jobs y eventos")
+    Rel(events, shared, "Usa servicios de publicación de eventos")
+    Rel(workers, rabbitmq, "Consume jobs")
+    Rel(tornado, rabbitmq, "Recibe eventos")
+
+
+```
+
+# Esquema de componentes — C4 nivel 3 - Servidor de Eventos Tornado
+Este esquema de componentes representa la aplicación de eventos Tornado de Zulip, así como las dependencias internas que utiliza.
+
+```mermaid
+
+
+C4Component
+    title Zulip - Componentes del sistema de eventos en tiempo real
+
+    Container(nginx, "NGINX", "Servidor Web / Proxy", "Enruta requests en tiempo real a Tornado")
+    Container(rabbitmq, "RabbitMQ", "Broker de Mensajes", "Provee la cola de notify_tornado")
+    Container(django, "Server de Aplicación Django", "Python / Django", "Registra colas de eventos y genera el estado inicial del cliente")
+    Container(web, "Clientes Web y Móvil", "JavaScript / Flutter", "Recibe actualizaciones de la aplicación en tiempo real")
+
+    Container_Boundary(tornado, "Sistema de eventos en tiempo real Tornado") {
+
+        Component(api, "Handlers de eventos HTTP", "Tornado / Python", "Maneja el registro de clientes y requests para recuperación de eventos")
+
+        Component(queue_manager, "Administrador de la cola de Eventos", "Python", "Crea y mantiene colas de eventos individuales para clientes conectados")
+
+        Component(rabbit_consumer, "Consumidor de eventos de RabbitMQ", "Python / AMQP", "Consume notificaciones de la cola notify_tornado")
+
+        Component(dispatcher, "Dispatcher de eventos", "Python", "Enruta eventos que ingresan a las colas de los usuarios")
+
+        Component(longpoll, "Long-Polling Handler", "Tornado / Python", "Mantiene requests HTTP abiertas hasta que los eventos estén disponibles")
+
+        Component(queue_lifecycle, "Administrador del ciclo de vida de las colas", "Python", "Maneja acknowledgments de eventos, expiración y garbage collection")
+    }
+
+    Rel(web, nginx, "Solicita y recibe eventos", "HTTPS")
+    Rel(nginx, api, "Reenvía /json/register y /json/events", "HTTP")
+    Rel(django, api, "Solicita registro de colas y recuperación de eventos", "HTTP")
+    Rel(rabbitmq, rabbit_consumer, "Entrega notificaciones de mensajes", "AMQP")
+
+    Rel(api, queue_manager, "Crea y accede colas de eventos")
+    Rel(api, longpoll, "Maneja polling requests de eventos")
+    Rel(rabbit_consumer, dispatcher, "Pasa los eventos recibidos")
+    Rel(dispatcher, queue_manager, "Distribuye eventos a sus respectivas colas")
+    Rel(longpoll, queue_manager, "Revisa eventos pendientes")
+    Rel(queue_manager, queue_lifecycle, "Maneja el estado de la cola")
+    Rel(longpoll, web, "Retorna eventos en respuestas HTTP", "HTTPS")
+    Rel(queue_lifecycle, queue_manager, "Elimina colas y eventos expirados")
+
+
+```
